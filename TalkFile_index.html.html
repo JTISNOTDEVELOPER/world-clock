@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Clock — 변압기 영업 시간조율</title>
+<style>
+  :root {
+    --ink: #1a1d24;
+    --paper: #f0ece2;
+    --paper-deep: #e4ddcd;
+    --line: #c9c0ac;
+    --brass: #b8893f;
+    --brass-deep: #8c6526;
+    --slate: #3d4654;
+    --night: #11151c;
+    --day-sky: #cfe0e8;
+    --dusk: #d9b896;
+    --green: #4a7a52;
+    --red: #b04a3a;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Hiragino Kaku Gothic ProN', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+    line-height: 1.5;
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(140,101,38,0.04) 39px, rgba(140,101,38,0.04) 40px);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; }
+
+  /* Masthead */
+  header { border-bottom: 3px double var(--ink); padding-bottom: 16px; margin-bottom: 8px; }
+  .eyebrow {
+    font-size: 11px; letter-spacing: 0.32em; text-transform: uppercase;
+    color: var(--brass-deep); font-weight: 700;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  h1 {
+    font-family: 'Times New Roman', 'Nanum Myeongjo', serif;
+    font-size: clamp(34px, 8vw, 60px); font-weight: 700; letter-spacing: -0.01em;
+    line-height: 0.98; margin: 10px 0 6px;
+  }
+  .sub {
+    font-family: 'Times New Roman', serif; font-style: italic;
+    font-size: 15px; color: var(--slate);
+  }
+  .local-now {
+    margin-top: 14px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    border-top: 1px solid var(--line); padding-top: 12px;
+  }
+  .local-now .label { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--slate); }
+  .local-now .time {
+    font-family: 'Courier New', monospace; font-size: clamp(22px, 5vw, 30px);
+    font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+  }
+  .local-now .place { font-size: 13px; color: var(--brass-deep); font-weight: 600; }
+
+  /* Section heads */
+  .sec-head {
+    display: flex; align-items: baseline; gap: 12px; margin: 40px 0 18px;
+    border-bottom: 1px solid var(--ink); padding-bottom: 6px;
+  }
+  .sec-num {
+    font-family: 'Times New Roman', serif; font-size: 13px; font-weight: 700;
+    color: var(--brass); letter-spacing: 0.1em;
+  }
+  .sec-head h2 {
+    font-family: 'Times New Roman', 'Nanum Myeongjo', serif;
+    font-size: 22px; font-weight: 700; letter-spacing: -0.01em;
+  }
+  .sec-head .meta { margin-left: auto; font-size: 11px; color: var(--slate); letter-spacing: 0.08em; }
+
+  /* World clock grid */
+  .clocks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); }
+  .clock {
+    background: var(--paper); padding: 16px 16px 14px; position: relative;
+    transition: background 0.2s;
+  }
+  .clock::before {
+    content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+    background: var(--phase, var(--day-sky));
+  }
+  .clock .city {
+    font-weight: 700; font-size: 15px; letter-spacing: 0.01em; display: flex;
+    align-items: center; gap: 7px;
+  }
+  .clock .dot { font-size: 13px; }
+  .clock .ctime {
+    font-family: 'Courier New', monospace; font-size: 27px; font-weight: 700;
+    font-variant-numeric: tabular-nums; margin: 4px 0 2px; letter-spacing: 0.01em;
+  }
+  .clock .cmeta {
+    display: flex; justify-content: space-between; font-size: 11px; color: var(--slate);
+    letter-spacing: 0.04em; align-items: baseline;
+  }
+  .clock .offset { font-weight: 700; color: var(--brass-deep); font-family: 'Courier New', monospace; }
+  .clock .biz {
+    margin-top: 8px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+    font-weight: 700; padding: 2px 0;
+  }
+  .biz.open { color: var(--green); }
+  .biz.closed { color: var(--red); }
+  .biz .bar { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .biz.open .bar { background: var(--green); }
+  .biz.closed .bar { background: var(--red); }
+
+  /* Calculator */
+  .calc { border: 1px solid var(--line); background: var(--paper); }
+  .calc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
+  @media (max-width: 560px) { .calc-row { grid-template-columns: 1fr; } }
+  .field { background: var(--paper); padding: 16px; }
+  .field label {
+    display: block; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--brass-deep); font-weight: 700; margin-bottom: 8px;
+  }
+  select, input[type="datetime-local"] {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--line); background: var(--paper-deep);
+    font-family: 'Courier New', monospace; font-size: 15px; color: var(--ink); border-radius: 0;
+    -webkit-appearance: none; appearance: none;
+  }
+  select { cursor: pointer; }
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator { filter: sepia(0.4); }
+  select:focus, input:focus { outline: 2px solid var(--brass); outline-offset: -2px; }
+  .field .hint { font-size: 11px; color: var(--slate); margin-top: 7px; font-family: 'Courier New', monospace; }
+
+  .result-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 2px solid var(--ink); background: var(--paper); flex-wrap: wrap; }
+  .result-head .t { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--slate); font-weight: 700; }
+  .add-wrap { margin-left: auto; display: flex; gap: 6px; align-items: stretch; }
+  .add-wrap select {
+    width: auto; min-width: 150px; padding: 6px 10px; font-family: inherit; font-size: 12px;
+    background: var(--paper-deep); border: 1px solid var(--line); color: var(--ink); border-radius: 0; -webkit-appearance: none; appearance: none;
+  }
+  .add-wrap button {
+    font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--brass-deep);
+    background: transparent; border: 1px solid var(--brass); padding: 6px 12px; cursor: pointer; white-space: nowrap; transition: all 0.15s;
+  }
+  .add-wrap button:hover { background: var(--brass); color: var(--paper); }
+  .add-wrap button:disabled { opacity: 0.4; cursor: not-allowed; border-color: var(--line); color: var(--slate); }
+  .add-wrap button:disabled:hover { background: transparent; color: var(--slate); }
+  .targets { background: var(--line); }
+  .target {
+    background: var(--paper); padding: 13px 16px; display: flex; align-items: baseline;
+    gap: 14px; flex-wrap: wrap; cursor: grab;
+  }
+  .target:active { cursor: grabbing; }
+  .target.dragging { opacity: 0.4; }
+  .target.drop-above { box-shadow: inset 0 3px 0 var(--brass); }
+  .target .grip { color: var(--line); font-size: 15px; cursor: grab; align-self: center; letter-spacing: -2px; }
+  .target:hover .grip { color: var(--brass); }
+  .target .tremove {
+    align-self: center; border: none; background: transparent; color: var(--line); font-size: 16px;
+    cursor: pointer; padding: 0 2px; line-height: 1; transition: color 0.15s;
+  }
+  .target .tremove:hover { color: var(--red); }
+  .target:not(:last-child) { border-bottom: 1px solid var(--line); }
+  .target .tcity { font-weight: 700; font-size: 14px; min-width: 120px; }
+  .target .tval {
+    font-family: 'Courier New', monospace; font-size: 19px; font-weight: 700;
+    font-variant-numeric: tabular-nums; margin-left: auto;
+  }
+  .target .tdate { font-family: 'Courier New', monospace; font-size: 12px; color: var(--slate); }
+  .target .tday { font-size: 11px; padding: 2px 8px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; border: 1px solid; }
+  .tday.same { color: var(--slate); border-color: var(--line); }
+  .tday.next { color: var(--brass-deep); border-color: var(--brass); }
+  .tday.prev { color: var(--red); border-color: var(--red); }
+  .target .tdiff {
+    font-family: 'Courier New', monospace; font-size: 12px; font-weight: 700;
+    padding: 2px 7px; min-width: 44px; text-align: center; letter-spacing: 0.02em;
+  }
+  .tdiff.zero { color: var(--slate); background: rgba(61,70,84,0.08); }
+  .tdiff.plus { color: var(--brass-deep); background: rgba(184,137,63,0.14); }
+  .tdiff.minus { color: var(--red); background: rgba(176,74,58,0.12); }
+
+  footer { margin-top: 48px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 11px; color: var(--slate); font-family: 'Courier New', monospace; letter-spacing: 0.04em; }
+
+  /* Manage cities panel */
+  .manage-btn {
+    margin-left: auto; font-family: inherit; font-size: 12px; font-weight: 700;
+    letter-spacing: 0.06em; color: var(--brass-deep); background: transparent;
+    border: 1px solid var(--brass); padding: 5px 12px; cursor: pointer; border-radius: 0;
+    transition: background 0.15s, color 0.15s;
+  }
+  .manage-btn:hover { background: var(--brass); color: var(--paper); }
+  .manage-btn.open { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .manage-panel { border: 1px solid var(--line); background: var(--paper-deep); padding: 14px 16px; margin-bottom: 14px; }
+  .manage-hint { font-size: 11px; color: var(--slate); margin-bottom: 12px; letter-spacing: 0.04em; }
+  .manage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 7px; }
+  .city-chip {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line);
+    background: var(--paper); cursor: pointer; font-size: 13px; user-select: none; transition: all 0.12s;
+  }
+  .city-chip:hover { border-color: var(--brass); }
+  .city-chip .chk {
+    width: 16px; height: 16px; border: 1.5px solid var(--line); display: inline-flex;
+    align-items: center; justify-content: center; font-size: 11px; color: var(--paper); flex-shrink: 0;
+  }
+  .city-chip.on { background: #efe7d6; border-color: var(--brass); }
+  .city-chip.on .chk { background: var(--brass); border-color: var(--brass-deep); }
+  .city-chip .cflag { font-size: 14px; }
+
+  /* Map */
+  .map-wrap { border-bottom: 2px solid var(--ink); background: linear-gradient(180deg,#0f1d2e 0%,#12243a 50%,#0f1d2e 100%); position: relative; }
+  #worldmap { display: block; width: 100%; height: auto; }
+  .map-cap {
+    position: absolute; bottom: 8px; right: 12px; font-size: 10px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: rgba(240,236,226,0.55); font-family: 'Courier New', monospace;
+  }
+  .graticule { stroke: rgba(120,150,180,0.10); stroke-width: 0.5; fill: none; }
+  .land { fill: #2c6e58; stroke: #4a9277; stroke-width: 0.6; }
+  .night-veil { fill: #050912; }
+  .marker-ring { fill: none; stroke: var(--brass); stroke-width: 1.4; opacity: 0.95; }
+  .marker-dot { fill: var(--brass); }
+  .marker-day .marker-dot { fill: #ffd969; }
+  .marker-day .marker-ring { stroke: #ffd969; }
+  .marker-night .marker-dot { fill: #a9c0de; }
+  .marker-night .marker-ring { stroke: #a9c0de; }
+  .marker-base .marker-ring { stroke: #fff; stroke-width: 2.2; }
+  .marker-label {
+    font-family: 'Courier New', monospace; font-size: 12px; font-weight: 700;
+    fill: #f4f1ea; paint-order: stroke; stroke: #07101c; stroke-width: 3.2px;
+  }
+  .marker-time { font-family: 'Courier New', monospace; font-size: 11px; fill: rgba(244,241,234,0.82); paint-order: stroke; stroke: #07101c; stroke-width: 3.2px; }
+  .marker-icon { font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">
+      <span>EL POWER TECH · SALES DESK</span>
+      <span id="utc-clock">UTC ——:——</span>
+    </div>
+    <h1>The World Clock</h1>
+    <div class="sub">바이어 미팅 시간조율을 위한 세계 시각 &amp; 시차 계산</div>
+    <div class="local-now">
+      <span class="label">현지 (Korea)</span>
+      <span class="time" id="local-time">——:——:——</span>
+      <span class="place" id="local-place">KST · 서울</span>
+    </div>
+  </header>
+
+  <div class="sec-head">
+    <span class="sec-num">01</span>
+    <h2>세계 주요 시각</h2>
+    <button id="manage-btn" class="manage-btn" type="button">＋ 도시 관리</button>
+  </div>
+  <div id="manage-panel" class="manage-panel" hidden>
+    <div class="manage-hint">표시할 도시를 선택하세요 · 시계·계산기·지도에 함께 반영됩니다</div>
+    <div id="manage-grid" class="manage-grid"></div>
+  </div>
+  <div class="clocks" id="clocks"></div>
+
+  <div class="sec-head">
+    <span class="sec-num">02</span>
+    <h2>시차 계산기</h2>
+    <span class="meta">기준시각 → 각 지역 환산</span>
+  </div>
+  <div class="calc">
+    <div class="map-wrap">
+      <svg id="worldmap" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+      <div class="map-cap">기준시각 기준 · 밤인 지역은 어둡게 표시</div>
+    </div>
+    <div class="calc-row">
+      <div class="field">
+        <label for="base-zone">기준 지역</label>
+        <select id="base-zone"></select>
+        <div class="hint" id="base-hint"></div>
+      </div>
+      <div class="field">
+        <label for="base-dt">기준 날짜 · 시각</label>
+        <input type="datetime-local" id="base-dt">
+        <div class="hint">이 시각이 각 지역에서 몇 시인지 환산합니다</div>
+      </div>
+    </div>
+    <div class="result-head">
+      <span class="t">환산 결과</span>
+      <div class="add-wrap">
+        <select id="calc-add-sel" aria-label="도시 추가"></select>
+        <button id="calc-add-btn" type="button">＋ 추가</button>
+      </div>
+    </div>
+    <div class="targets" id="targets"></div>
+  </div>
+
+  <footer>
+    DST(서머타임) 자동 반영 · 브라우저 IANA 시간대 사용 · 표시 시각은 참고용이며 중요한 약속은 재확인 권장
+  </footer>
+</div>
+
+<script>
+// Full catalog of selectable cities. id = stable unique key.
+const CATALOG = [
+  { id: 'seoul',     city: '서울',        tz: 'Asia/Seoul',          flag: '🇰🇷', x: 853, y: 146 },
+  { id: 'newyork',   city: '뉴욕 (ET)',   tz: 'America/New_York',    flag: '🇺🇸', x: 294, y: 137 },
+  { id: 'cleveland', city: '클리블랜드',  tz: 'America/New_York',    flag: '🇺🇸', x: 270, y: 137 },
+  { id: 'pittsburgh',city: '피츠버그',    tz: 'America/New_York',    flag: '🇺🇸', x: 280, y: 140 },
+  { id: 'austin',    city: '오스틴 (CT)', tz: 'America/Chicago',     flag: '🇺🇸', x: 228, y: 166 },
+  { id: 'boise',     city: '보이시 (MT)', tz: 'America/Boise',       flag: '🇺🇸', x: 177, y: 129 },
+  { id: 'seattle',   city: '시애틀 (PT)', tz: 'America/Los_Angeles', flag: '🇺🇸', x: 160, y: 118 },
+  { id: 'madrid',    city: '마드리드',    tz: 'Europe/Madrid',       flag: '🇪🇸', x: 490, y: 138 },
+  { id: 'london',    city: '런던',        tz: 'Europe/London',       flag: '🇬🇧', x: 500, y: 107 },
+  { id: 'tokyo',     city: '도쿄',        tz: 'Asia/Tokyo',          flag: '🇯🇵', x: 888, y: 151 },
+  { id: 'manila',    city: '마닐라',      tz: 'Asia/Manila',         flag: '🇵🇭', x: 836, y: 209 },
+  // extra options the user can add
+  { id: 'valencia',  city: '발렌시아',    tz: 'Europe/Madrid',       flag: '🇪🇸', x: 497, y: 138 },
+  { id: 'shanghai',  city: '상하이',      tz: 'Asia/Shanghai',       flag: '🇨🇳', x: 838, y: 165 },
+  { id: 'nanjing',   city: '난징(장쑤)',  tz: 'Asia/Shanghai',       flag: '🇨🇳', x: 830, y: 162 },
+  { id: 'la',        city: 'LA (PT)',     tz: 'America/Los_Angeles', flag: '🇺🇸', x: 162, y: 156 },
+  { id: 'chicago',   city: '시카고 (CT)', tz: 'America/Chicago',     flag: '🇺🇸', x: 245, y: 135 },
+  { id: 'denver',    city: '덴버 (MT)',   tz: 'America/Denver',      flag: '🇺🇸', x: 208, y: 142 },
+  { id: 'houston',   city: '휴스턴 (CT)', tz: 'America/Chicago',     flag: '🇺🇸', x: 235, y: 168 },
+  { id: 'mexico',    city: '멕시코시티',  tz: 'America/Mexico_City', flag: '🇲🇽', x: 240, y: 196 },
+  { id: 'saopaulo',  city: '상파울루',    tz: 'America/Sao_Paulo',   flag: '🇧🇷', x: 372, y: 314 },
+  { id: 'frankfurt', city: '프랑크푸르트',tz: 'Europe/Berlin',       flag: '🇩🇪', x: 524, y: 113 },
+  { id: 'paris',     city: '파리',        tz: 'Europe/Paris',        flag: '🇫🇷', x: 506, y: 116 },
+  { id: 'dubai',     city: '두바이',      tz: 'Asia/Dubai',          flag: '🇦🇪', x: 654, y: 180 },
+  { id: 'mumbai',    city: '뭄바이',      tz: 'Asia/Kolkata',        flag: '🇮🇳', x: 702, y: 196 },
+  { id: 'singapore', city: '싱가포르',    tz: 'Asia/Singapore',      flag: '🇸🇬', x: 790, y: 247 },
+  { id: 'sydney',    city: '시드니',      tz: 'Australia/Sydney',    flag: '🇦🇺', x: 920, y: 270 },
+  { id: 'utc',       city: 'UTC',         tz: 'UTC',                 flag: '🌐', x: 500, y: 250 },
+];
+const BY_ID = Object.fromEntries(CATALOG.map(z => [z.id, z]));
+
+// active = ordered list of ids currently shown (both clocks + calculator + map)
+let active = ['seoul','newyork','cleveland','pittsburgh','austin','boise','seattle','madrid','london','tokyo','manila'];
+function activeZones() { return active.map(id => BY_ID[id]).filter(Boolean); }
+
+// ---- offset / formatting helpers ----
+function getParts(date, tz) {
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', weekday: 'short'
+  });
+  const p = {};
+  for (const part of fmt.formatToParts(date)) p[part.type] = part.value;
+  if (p.hour === '24') p.hour = '00';
+  return p;
+}
+function offsetMinutes(date, tz) {
+  // difference between named tz and UTC, in minutes
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit'
+  });
+  const p = {};
+  for (const x of dtf.formatToParts(date)) p[x.type] = x.value;
+  const asUTC = Date.UTC(p.year, p.month - 1, p.day, p.hour === '24' ? 0 : p.hour, p.minute, p.second);
+  return Math.round((asUTC - date.getTime()) / 60000);
+}
+function offsetLabel(min) {
+  const sign = min >= 0 ? '+' : '−';
+  const a = Math.abs(min);
+  const h = String(Math.floor(a / 60)).padStart(2, '0');
+  const m = String(a % 60).padStart(2, '0');
+  return `UTC${sign}${h}:${m}`;
+}
+function phaseColor(hour) {
+  if (hour >= 6 && hour < 9)  return '#dcc097';   // dawn
+  if (hour >= 9 && hour < 17) return '#cfe0e8';   // day
+  if (hour >= 17 && hour < 20) return '#d9a07a';  // dusk
+  return '#3a4252';                                // night
+}
+
+// ---- world clock render ----
+const clocksEl = document.getElementById('clocks');
+function renderClocks() {
+  clocksEl.innerHTML = '';
+  activeZones().forEach(z => {
+    const el = document.createElement('div');
+    el.className = 'clock';
+    el.dataset.id = z.id;
+    el.innerHTML = `
+      <div class="city"><span class="dot">${z.flag}</span>${z.city}</div>
+      <div class="ctime">––:––</div>
+      <div class="cmeta"><span class="cdate"></span><span class="offset"></span></div>
+      <div class="biz"><span class="bar"></span><span class="bizt"></span></div>`;
+    clocksEl.appendChild(el);
+  });
+  tick();
+}
+
+function tick() {
+  const now = new Date();
+  const up = getParts(now, 'UTC');
+  document.getElementById('utc-clock').textContent = `UTC ${up.hour}:${up.minute}`;
+  const lp = getParts(now, 'Asia/Seoul');
+  document.getElementById('local-time').textContent = `${lp.hour}:${lp.minute}:${lp.second}`;
+  document.getElementById('local-place').textContent = `KST · ${lp.weekday} ${lp.month}/${lp.day}`;
+
+  document.querySelectorAll('.clock').forEach(el => {
+    const z = BY_ID[el.dataset.id]; if (!z) return;
+    const p = getParts(now, z.tz);
+    const h = parseInt(p.hour, 10);
+    el.querySelector('.ctime').textContent = `${p.hour}:${p.minute}`;
+    el.querySelector('.cdate').textContent = `${p.weekday} ${p.month}/${p.day}`;
+    el.querySelector('.offset').textContent = offsetLabel(offsetMinutes(now, z.tz));
+    el.style.setProperty('--phase', phaseColor(h));
+    const open = h >= 9 && h < 18 && p.weekday !== 'Sat' && p.weekday !== 'Sun';
+    const biz = el.querySelector('.biz');
+    biz.className = 'biz ' + (open ? 'open' : 'closed');
+    el.querySelector('.bizt').textContent = open ? '영업시간' : '업무시간 외';
+  });
+}
+renderClocks();
+setInterval(tick, 1000);
+
+// ---- calculator ----
+const baseSel = document.getElementById('base-zone');
+const baseHint = document.getElementById('base-hint');
+const baseDt = document.getElementById('base-dt');
+const targetsEl = document.getElementById('targets');
+
+function rebuildBaseSelect() {
+  const prev = baseSel.value;
+  baseSel.innerHTML = '';
+  activeZones().forEach(z => {
+    const o = document.createElement('option');
+    o.value = z.id; o.textContent = `${z.flag} ${z.city}`;
+    baseSel.appendChild(o);
+  });
+  // keep previous selection if still active, else default to first
+  baseSel.value = active.includes(prev) ? prev : active[0];
+}
+rebuildBaseSelect();
+
+// default datetime = current Seoul wall time
+(function initDt(){
+  const p = getParts(new Date(), 'Asia/Seoul');
+  baseDt.value = `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+})();
+
+// Convert a wall-clock time entered for a given tz into a real UTC instant.
+function wallToInstant(y, mo, d, h, mi, tz) {
+  let guess = Date.UTC(y, mo - 1, d, h, mi);
+  let off = offsetMinutes(new Date(guess), tz);
+  let inst = guess - off * 60000;
+  off = offsetMinutes(new Date(inst), tz);
+  inst = guess - off * 60000;
+  return new Date(inst);
+}
+
+function calc() {
+  const z = BY_ID[baseSel.value] || activeZones()[0];
+  if (!z) return;
+  baseHint.textContent = `${offsetLabel(offsetMinutes(new Date(), z.tz))} · ${z.tz}`;
+  if (!baseDt.value) return;
+  const [datePart, timePart] = baseDt.value.split('T');
+  const [y, mo, d] = datePart.split('-').map(Number);
+  const [h, mi] = timePart.split(':').map(Number);
+  const instant = wallToInstant(y, mo, d, h, mi, z.tz);
+  drawDayNight(instant);
+
+  targetsEl.innerHTML = '';
+  const baseOff = offsetMinutes(instant, z.tz);
+  activeZones().forEach(tz => {
+    if (tz.id === z.id) return;
+    const p = getParts(instant, tz.tz);
+    let dayCls = 'same', dayTxt = '당일';
+    const baseD = new Date(Date.UTC(y, mo - 1, d));
+    const tgtD = new Date(Date.UTC(+p.year, +p.month - 1, +p.day));
+    const diff = Math.round((tgtD - baseD) / 86400000);
+    if (diff > 0) { dayCls = 'next'; dayTxt = diff === 1 ? '익일 +1' : `+${diff}일`; }
+    else if (diff < 0) { dayCls = 'prev'; dayTxt = diff === -1 ? '전일 −1' : `${diff}일`; }
+
+    // difference from base city (DST-aware, at this instant)
+    const dMin = offsetMinutes(instant, tz.tz) - baseOff;
+    const dSign = dMin > 0 ? '+' : (dMin < 0 ? '−' : '±');
+    const dAbs = Math.abs(dMin);
+    const dH = Math.floor(dAbs / 60), dM = dAbs % 60;
+    const diffTxt = dMin === 0 ? '동일' : `${dSign}${dH}${dM ? ':' + String(dM).padStart(2,'0') : 'h'}`;
+    const diffCls = dMin === 0 ? 'zero' : (dMin > 0 ? 'plus' : 'minus');
+
+    const row = document.createElement('div');
+    row.className = 'target';
+    row.draggable = true;
+    row.dataset.id = tz.id;
+    row.innerHTML = `
+      <span class="grip" aria-hidden="true">⠿</span>
+      <span class="tcity">${tz.flag} ${tz.city}</span>
+      <span class="tdiff ${diffCls}" title="기준 도시와의 시차">${diffTxt}</span>
+      <span class="tday ${dayCls}">${dayTxt}</span>
+      <span class="tdate">${p.weekday} ${p.month}/${p.day}</span>
+      <span class="tval">${p.hour}:${p.minute}</span>
+      <button class="tremove" type="button" title="제외" aria-label="${tz.city} 제외">×</button>`;
+    row.querySelector('.tremove').addEventListener('click', e => {
+      e.stopPropagation();
+      toggleCity(tz.id);
+    });
+    targetsEl.appendChild(row);
+  });
+  wireDrag();
+}
+baseSel.addEventListener('change', calc);
+baseDt.addEventListener('input', calc);
+
+// ---- drag & drop reordering of target list ----
+let dragId = null;
+function wireDrag() {
+  targetsEl.querySelectorAll('.target').forEach(row => {
+    row.addEventListener('dragstart', e => {
+      dragId = row.dataset.id; row.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    });
+    row.addEventListener('dragend', () => {
+      row.classList.remove('dragging');
+      targetsEl.querySelectorAll('.target').forEach(r => r.classList.remove('drop-above'));
+      dragId = null;
+    });
+    row.addEventListener('dragover', e => {
+      e.preventDefault();
+      targetsEl.querySelectorAll('.target').forEach(r => r.classList.remove('drop-above'));
+      if (row.dataset.id !== dragId) row.classList.add('drop-above');
+    });
+    row.addEventListener('drop', e => {
+      e.preventDefault();
+      const targetId = row.dataset.id;
+      if (!dragId || dragId === targetId) return;
+      // reorder within `active`, keeping base where it is
+      const from = active.indexOf(dragId);
+      let to = active.indexOf(targetId);
+      active.splice(from, 1);
+      to = active.indexOf(targetId);
+      active.splice(to, 0, dragId);
+      renderClocks();
+      calc();
+    });
+  });
+}
+
+// ---- manage cities panel ----
+const manageBtn = document.getElementById('manage-btn');
+const managePanel = document.getElementById('manage-panel');
+const manageGrid = document.getElementById('manage-grid');
+
+function renderManageGrid() {
+  manageGrid.innerHTML = '';
+  CATALOG.forEach(z => {
+    const on = active.includes(z.id);
+    const chip = document.createElement('div');
+    chip.className = 'city-chip' + (on ? ' on' : '');
+    chip.innerHTML = `<span class="chk">${on ? '✓' : ''}</span><span class="cflag">${z.flag}</span><span>${z.city}</span>`;
+    chip.addEventListener('click', () => toggleCity(z.id));
+    manageGrid.appendChild(chip);
+  });
+}
+function toggleCity(id) {
+  const i = active.indexOf(id);
+  if (i >= 0) {
+    if (active.length <= 1) return; // keep at least one
+    active.splice(i, 1);
+    if (baseSel.value === id) baseSel.value = active[0];
+  } else {
+    active.push(id);
+  }
+  renderManageGrid();
+  renderClocks();
+  rebuildBaseSelect();
+  rebuildCalcAdd();
+  calc();
+}
+manageBtn.addEventListener('click', () => {
+  const show = managePanel.hidden;
+  managePanel.hidden = !show;
+  manageBtn.classList.toggle('open', show);
+  manageBtn.textContent = show ? '× 닫기' : '＋ 도시 관리';
+  if (show) renderManageGrid();
+});
+
+// ---- calculator inline add-city dropdown ----
+const calcAddSel = document.getElementById('calc-add-sel');
+const calcAddBtn = document.getElementById('calc-add-btn');
+function rebuildCalcAdd() {
+  const avail = CATALOG.filter(z => !active.includes(z.id));
+  calcAddSel.innerHTML = '';
+  if (avail.length === 0) {
+    const o = document.createElement('option');
+    o.textContent = '추가 가능한 도시 없음'; o.value = '';
+    calcAddSel.appendChild(o);
+    calcAddBtn.disabled = true;
+    return;
+  }
+  calcAddBtn.disabled = false;
+  avail.forEach(z => {
+    const o = document.createElement('option');
+    o.value = z.id; o.textContent = `${z.flag} ${z.city}`;
+    calcAddSel.appendChild(o);
+  });
+}
+calcAddBtn.addEventListener('click', () => {
+  const id = calcAddSel.value;
+  if (id && !active.includes(id)) {
+    active.push(id);
+    renderManageGrid();
+    renderClocks();
+    rebuildBaseSelect();
+    rebuildCalcAdd();
+    calc();
+  }
+});
+rebuildCalcAdd();
+
+
+// ---------- MAP ----------
+const SVGNS = 'http://www.w3.org/2000/svg';
+const mapEl = document.getElementById('worldmap');
+
+// detailed equirectangular continent outlines (1000x500)
+const LAND = [
+  "M33.3,66.7 L55.6,55.6 L66.7,52.8 L111.1,55.6 L144.4,55.6 L180.6,47.2 L222.2,44.4 L250.0,47.2 L272.2,47.2 L291.7,50.0 L311.1,66.7 L322.2,83.3 L316.7,97.2 L333.3,105.6 L344.4,105.6 L352.8,116.7 L333.3,122.2 L313.9,125.0 L305.6,133.3 L294.4,138.9 L288.9,144.4 L291.7,152.8 L275.0,163.9 L275.0,180.6 L269.4,172.2 L263.9,166.7 L252.8,169.4 L238.9,169.4 L230.6,177.8 L230.6,188.9 L236.1,200.0 L244.4,208.3 L208.3,194.4 L194.4,186.1 L186.1,175.0 L180.6,166.7 L175.0,158.3 L161.1,147.2 L155.6,133.3 L155.6,116.7 L138.9,100.0 L125.0,88.9 L111.1,83.3 L88.9,83.3 L69.4,88.9 L55.6,97.2 L41.7,97.2 L33.3,83.3 L38.9,72.2 L33.3,66.7 Z",
+  "M375.0,19.4 L416.7,22.2 L438.9,38.9 L444.4,55.6 L422.2,61.1 L388.9,83.3 L366.7,83.3 L355.6,72.2 L347.2,61.1 L338.9,50.0 L347.2,38.9 L361.1,27.8 L375.0,19.4 Z",
+  "M286.1,227.8 L300.0,219.4 L322.2,222.2 L333.3,230.6 L355.6,236.1 L361.1,250.0 L366.7,255.6 L377.8,258.3 L394.4,266.7 L402.8,272.2 L391.7,286.1 L386.1,300.0 L366.7,319.4 L366.7,327.8 L352.8,344.4 L338.9,355.6 L327.8,361.1 L319.4,375.0 L311.1,388.9 L305.6,400.0 L316.7,402.8 L322.2,394.4 L327.8,383.3 L333.3,366.7 L338.9,355.6 L341.7,344.4 L327.8,338.9 L316.7,327.8 L305.6,311.1 L302.8,300.0 L302.8,288.9 L288.9,288.9 L283.3,272.2 L275.0,266.7 L277.8,255.6 L277.8,247.2 L283.3,236.1 L286.1,227.8 Z",
+  "M455.6,208.3 L466.7,194.4 L472.2,172.2 L483.3,155.6 L500.0,150.0 L527.8,155.6 L530.6,147.2 L555.6,158.3 L569.4,161.1 L588.9,163.9 L594.4,172.2 L597.2,183.3 L602.8,194.4 L619.4,216.7 L633.3,227.8 L641.7,216.7 L636.1,236.1 L616.7,255.6 L611.1,272.2 L611.1,283.3 L597.2,300.0 L597.2,316.7 L588.9,322.2 L577.8,338.9 L555.6,347.2 L550.0,344.4 L544.4,327.8 L536.1,311.1 L533.3,294.4 L525.0,255.6 L525.0,238.9 L505.6,233.3 L488.9,236.1 L477.8,238.9 L466.7,227.8 L455.6,216.7 L452.8,208.3 L455.6,208.3 Z",
+  "M597.2,166.7 L611.1,166.7 L633.3,166.7 L655.6,177.8 L666.7,188.9 L658.3,200.0 L644.4,205.6 L625.0,213.9 L619.4,211.1 L619.4,200.0 L611.1,188.9 L600.0,172.2 L597.2,166.7 Z",
+  "M472.2,150.0 L475.0,130.6 L494.4,130.6 L494.4,116.7 L486.1,116.7 L488.9,105.6 L500.0,111.1 L505.6,108.3 L511.1,102.8 L522.2,100.0 L522.2,91.7 L513.9,80.6 L522.2,75.0 L533.3,69.4 L541.7,61.1 L561.1,55.6 L577.8,52.8 L583.3,63.9 L577.8,83.3 L583.3,83.3 L583.3,97.2 L575.0,91.7 L566.7,91.7 L561.1,86.1 L555.6,97.2 L552.8,100.0 L538.9,100.0 L533.3,100.0 L536.1,125.0 L550.0,133.3 L555.6,138.9 L566.7,138.9 L572.2,138.9 L563.9,144.4 L561.1,147.2 L541.7,138.9 L533.3,144.4 L544.4,136.1 L536.1,125.0 L525.0,127.8 L519.4,127.8 L508.3,130.6 L500.0,138.9 L494.4,147.2 L483.3,150.0 L472.2,150.0 Z",
+  "M583.3,63.9 L611.1,61.1 L638.9,58.3 L666.7,55.6 L694.4,50.0 L722.2,47.2 L763.9,38.9 L791.7,36.1 L819.4,44.4 L855.6,47.2 L888.9,50.0 L916.7,55.6 L944.4,58.3 L972.2,61.1 L1000.0,66.7 L994.4,77.8 L972.2,83.3 L950.0,83.3 L930.6,91.7 L897.2,97.2 L875.0,105.6 L866.7,122.2 L855.6,133.3 L838.9,138.9 L838.9,147.2 L833.3,155.6 L838.9,166.7 L827.8,183.3 L805.6,191.7 L800.0,205.6 L794.4,222.2 L788.9,227.8 L777.8,227.8 L777.8,213.9 L772.2,205.6 L761.1,205.6 L750.0,188.9 L744.4,188.9 L750.0,200.0 L736.1,197.2 L722.2,208.3 L713.9,227.8 L702.8,208.3 L694.4,191.7 L686.1,183.3 L672.2,180.6 L658.3,180.6 L638.9,166.7 L633.3,166.7 L622.2,144.4 L611.1,138.9 L600.0,136.1 L600.0,125.0 L611.1,122.2 L633.3,122.2 L644.4,125.0 L644.4,111.1 L661.1,105.6 L666.7,97.2 L661.1,88.9 L638.9,97.2 L625.0,105.6 L611.1,111.1 L597.2,105.6 L583.3,97.2 L577.8,83.3 L583.3,63.9 Z",
+  "M688.9,183.3 L700.0,191.7 L702.8,205.6 L711.1,225.0 L716.7,227.8 L722.2,213.9 L722.2,205.6 L733.3,197.2 L741.7,191.7 L747.2,188.9 L755.6,188.9 L744.4,177.8 L727.8,177.8 L713.9,166.7 L705.6,161.1 L700.0,172.2 L688.9,183.3 Z",
+  "M861.1,163.9 L866.7,155.6 L875.0,155.6 L880.6,147.2 L888.9,144.4 L891.7,136.1 L897.2,130.6 L902.8,127.8 L894.4,138.9 L888.9,150.0 L883.3,152.8 L877.8,152.8 L872.2,155.6 L863.9,163.9 L861.1,163.9 Z",
+  "M763.9,236.1 L777.8,236.1 L788.9,247.2 L794.4,255.6 L805.6,266.7 L822.2,272.2 L833.3,275.0 L847.2,272.2 L861.1,263.9 L866.7,258.3 L852.8,258.3 L838.9,263.9 L827.8,261.1 L816.7,258.3 L800.0,266.7 L788.9,258.3 L777.8,247.2 L766.7,238.9 L763.9,236.1 Z",
+  "M802.8,244.4 L816.7,236.1 L827.8,236.1 L830.6,247.2 L825.0,258.3 L813.9,261.1 L805.6,258.3 L802.8,247.2 L802.8,244.4 Z",
+  "M833.3,200.0 L838.9,202.8 L847.2,208.3 L850.0,216.7 L852.8,225.0 L850.0,233.3 L841.7,230.6 L836.1,219.4 L833.3,211.1 L830.6,205.6 L833.3,200.0 Z",
+  "M863.9,252.8 L883.3,255.6 L905.6,266.7 L916.7,275.0 L905.6,272.2 L888.9,272.2 L872.2,263.9 L863.9,252.8 Z",
+  "M816.7,311.1 L816.7,327.8 L822.2,338.9 L827.8,347.2 L841.7,344.4 L858.3,338.9 L872.2,341.7 L883.3,347.2 L888.9,355.6 L905.6,358.3 L916.7,355.6 L925.0,338.9 L925.0,322.2 L913.9,311.1 L905.6,302.8 L897.2,283.3 L888.9,297.2 L880.6,283.3 L866.7,283.3 L850.0,288.9 L838.9,300.0 L816.7,311.1 Z",
+  "M980.6,347.2 L986.1,352.8 L994.4,355.6 L991.7,361.1 L983.3,363.9 L977.8,369.4 L969.4,375.0 L963.9,377.8 L972.2,369.4 L977.8,361.1 L980.6,347.2 Z",
+  "M636.1,283.3 L638.9,294.4 L633.3,305.6 L627.8,316.7 L622.2,311.1 L625.0,300.0 L630.6,288.9 L636.1,283.3 Z",
+  "M486.1,111.1 L491.7,108.3 L500.0,105.6 L502.8,102.8 L500.0,97.2 L494.4,91.7 L486.1,88.9 L483.3,97.2 L491.7,100.0 L486.1,105.6 L486.1,111.1 Z",
+  "M472.2,105.6 L480.6,102.8 L483.3,97.2 L475.0,97.2 L472.2,102.8 L472.2,105.6 Z",
+  "M433.3,69.4 L447.2,66.7 L461.1,69.4 L458.3,72.2 L444.4,75.0 L433.3,72.2 L433.3,69.4 Z"
+];
+
+function drawBaseMap() {
+  // graticule: every 30 deg lon, 30 deg lat
+  for (let lon = -180; lon <= 180; lon += 30) {
+    const x = (lon + 180) / 360 * 1000;
+    const l = document.createElementNS(SVGNS, 'line');
+    l.setAttribute('x1', x); l.setAttribute('y1', 0); l.setAttribute('x2', x); l.setAttribute('y2', 500);
+    l.setAttribute('class', 'graticule'); mapEl.appendChild(l);
+  }
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const y = (90 - lat) / 180 * 500;
+    const l = document.createElementNS(SVGNS, 'line');
+    l.setAttribute('x1', 0); l.setAttribute('y1', y); l.setAttribute('x2', 1000); l.setAttribute('y2', y);
+    l.setAttribute('class', 'graticule'); mapEl.appendChild(l);
+  }
+  LAND.forEach(d => {
+    const p = document.createElementNS(SVGNS, 'path');
+    p.setAttribute('d', d); p.setAttribute('class', 'land');
+    mapEl.appendChild(p);
+  });
+}
+drawBaseMap();
+
+// compute solar position -> draw night band as vertical-ish shading per longitude column
+function drawDayNight(instant) {
+  // remove previous veil + markers
+  mapEl.querySelectorAll('.night-col,.marker-g').forEach(n => n.remove());
+
+  // subsolar point: longitude where it's local solar noon
+  const utc = instant.getUTCHours() + instant.getUTCMinutes() / 60 + instant.getUTCSeconds() / 3600;
+  const subsolarLon = (12 - utc) * 15; // degrees; +east
+  // approx solar declination by day of year
+  const start = Date.UTC(instant.getUTCFullYear(), 0, 0);
+  const dayOfYear = Math.floor((instant - start) / 86400000);
+  const decl = 23.44 * Math.sin((2 * Math.PI / 365) * (dayOfYear - 81)) * Math.PI / 180;
+
+  const veilGroup = document.createElementNS(SVGNS, 'g');
+  veilGroup.setAttribute('class', 'night-col');
+
+  // Fine grid: per cell compute solar zenith using true lat+lon -> curved terminator
+  const NX = 90, NY = 45;
+  const cw = 1000 / NX, ch = 500 / NY;
+  for (let yi = 0; yi < NY; yi++) {
+    const lat = (90 - (yi + 0.5) / NY * 180) * Math.PI / 180;
+    for (let xi = 0; xi < NX; xi++) {
+      const lon = ((xi + 0.5) / NX * 360 - 180) * Math.PI / 180;
+      const H = lon - subsolarLon * Math.PI / 180;
+      const cosZ = Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(H);
+      let dark;
+      if (cosZ > 0.10) continue;          // daylight
+      else if (cosZ < -0.10) dark = 0.66; // full night
+      else dark = 0.66 * (0.10 - cosZ) / 0.20; // twilight gradient
+      const r = document.createElementNS(SVGNS, 'rect');
+      r.setAttribute('x', (xi * cw).toFixed(1)); r.setAttribute('y', (yi * ch).toFixed(1));
+      r.setAttribute('width', (cw + 0.6).toFixed(1)); r.setAttribute('height', (ch + 0.6).toFixed(1));
+      r.setAttribute('class', 'night-veil');
+      r.setAttribute('opacity', dark.toFixed(3));
+      veilGroup.appendChild(r);
+    }
+  }
+  mapEl.appendChild(veilGroup);
+
+  // markers
+  const baseId = baseSel.value;
+  activeZones().forEach(z => {
+    const c = { x: z.x, y: z.y }; if (c.x == null) return;
+    const p = getParts(instant, z.tz);
+    const h = parseInt(p.hour, 10);
+    const isNight = h < 6 || h >= 18;
+    const icon = isNight ? '🌙' : '☀️';
+    const isBase = z.id === baseId;
+    const g = document.createElementNS(SVGNS, 'g');
+    g.setAttribute('class', 'marker-g ' + (isNight ? 'marker-night' : 'marker-day') + (isBase ? ' marker-base' : ''));
+
+    const ring = document.createElementNS(SVGNS, 'circle');
+    ring.setAttribute('cx', c.x); ring.setAttribute('cy', c.y);
+    ring.setAttribute('r', isBase ? 9 : 6); ring.setAttribute('class', 'marker-ring');
+    const dot = document.createElementNS(SVGNS, 'circle');
+    dot.setAttribute('cx', c.x); dot.setAttribute('cy', c.y);
+    dot.setAttribute('r', 3); dot.setAttribute('class', 'marker-dot');
+
+    const ic = document.createElementNS(SVGNS, 'text');
+    ic.setAttribute('x', c.x + 11); ic.setAttribute('y', c.y - 6);
+    ic.setAttribute('class', 'marker-icon'); ic.textContent = icon;
+
+    const lbl = document.createElementNS(SVGNS, 'text');
+    lbl.setAttribute('x', c.x + 11);
+    lbl.setAttribute('y', c.y + 6); lbl.setAttribute('class', 'marker-label');
+    lbl.textContent = z.city.replace(/\s*\(.*\)/, '');
+
+    const tm = document.createElementNS(SVGNS, 'text');
+    tm.setAttribute('x', c.x + 11); tm.setAttribute('y', c.y + 20);
+    tm.setAttribute('class', 'marker-time');
+    tm.textContent = `${p.hour}:${p.minute}`;
+
+    g.append(ring, dot, ic, lbl, tm);
+    mapEl.appendChild(g);
+  });
+}
+
+calc();
+</script>
+</body>
+</html>
